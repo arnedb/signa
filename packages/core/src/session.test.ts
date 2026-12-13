@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildDeck, type DeckWord, seededRandom, shuffled } from "./deck";
 import { keyCommand } from "./keys";
 import {
+  batches,
   currentCard,
   isFinished,
   missedCards,
@@ -119,6 +120,14 @@ describe("session", () => {
     s = sessionReducer(s, { type: "restart" });
     expect(s.index).toBe(0);
     expect(s.cards).toHaveLength(3);
+  });
+});
+
+describe("batches", () => {
+  it("splits into batches of at most the size", () => {
+    expect(batches([], 2)).toEqual([]);
+    expect(batches([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(batches(Array.from({ length: 1001 }, (_, i) => i), 500).map((b) => b.length)).toEqual([500, 500, 1]);
   });
 });
 

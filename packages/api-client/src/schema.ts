@@ -998,7 +998,10 @@ export interface paths {
          * Reset Password
          * @description Give a member of the school a temporary password.
          *
-         *     Teachers can reset students; admins anyone in the school except a superadmin.
+         *     Teachers can reset students; admins anyone in the school except a superadmin. An account
+         *     that is also in another school is left alone: any admin can add an existing account to
+         *     their school, so a reset here would let one school take over another school's account.
+         *     The user resets it with their recovery code, or a superadmin does.
          */
         post: operations["admin_reset_password"];
         delete?: never;

@@ -43,6 +43,26 @@ def test_words_stay_in_their_school(
     assert student.post("/api/v1/me/results", json={"results": results}).json() == {"saved": 1}
 
 
+def test_admin_cannot_take_over_account_of_other_school(admin: TestClient, db: Session) -> None:
+    """Any admin can add an existing account to their school, so a reset must not follow."""
+    other = make_org(db, "other", "Other school")
+    their_student = make_user(db, "zoe", Role.student, make_group(db, other, "their-group"))
+
+    r = admin.post("/api/v1/admin/users", json={"username": "zoe", "role": "student"})
+    assert r.status_code == 201
+    r = admin.post(f"/api/v1/admin/users/{their_student.id}/reset-password")
+    assert r.status_code == 403
+    assert r.json()["detail"] == "This user is also in another school"
+
+    with TestClient(admin.app, headers={"X-Signa-Client": "web"}) as other_client:
+        login(other_client, "zoe")  # the password still works
+        # A superadmin can still reset it.
+        make_user(db, "root", Role.admin, org=other, superadmin=True)
+        login(other_client, "root")
+        r = other_client.post(f"/api/v1/admin/users/{their_student.id}/reset-password")
+        assert r.status_code == 200
+
+
 def test_teacher_cannot_reach_other_school(
     teacher: TestClient, db: Session, org: Organisation
 ) -> None:
@@ -189,7 +209,7 @@ def test_admin_adds_existing_account_to_school(
 
     users = {u["username"]: u for u in admin.get("/api/v1/admin/users").json()}
     assert set(users) == {"admin1", "meester", "nieuw"}
-    # meester is a teacher elsewhere, so this school's admin cannot reset the password.
+    # meester is also in another school, so this school's admin cannot reset the password.
     r = admin.post(f"/api/v1/admin/users/{users['meester']['id']}/reset-password")
     assert r.status_code == 403
 

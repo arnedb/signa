@@ -2569,7 +2569,7 @@
           "admin: groups"
         ],
         "summary": "Reset Password",
-        "description": "Give a member of the school a temporary password.\n\nTeachers can reset students; admins anyone in the school except a superadmin.",
+        "description": "Give a member of the school a temporary password.\n\nTeachers can reset students; admins anyone in the school except a superadmin. An account\nthat is also in another school is left alone: any admin can add an existing account to\ntheir school, so a reset here would let one school take over another school's account.\nThe user resets it with their recovery code, or a superadmin does.",
         "operationId": "admin_reset_password",
         "parameters": [
           {

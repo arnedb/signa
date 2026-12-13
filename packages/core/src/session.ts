@@ -98,6 +98,16 @@ export interface ResultPayload {
   at: string;
 }
 
+/** The most results the API accepts in one request (``ResultsIn`` in the API). */
+export const RESULTS_PER_REQUEST = 500;
+
+/** Split items into consecutive batches of at most ``size``. */
+export function batches<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 export function toResults(answers: readonly Answer[]): ResultPayload[] {
   return answers.map((a) => ({
     word_id: a.card.word.id,
