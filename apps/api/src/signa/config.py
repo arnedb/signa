@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     release: str = "local"
     # Fill an empty database with demo users and words at startup (dev only).
     seed_demo: bool = False
+    # Password of the demo accounts. Required on dev, which is public: the README's demo
+    # passwords only work on a developer machine. Set again at every start.
+    demo_password: str | None = None
     database_url: str = "sqlite:///./data/signa.db"
     backup_dir: Path = Path("./data/backups")
     backup_keep: int = 14
@@ -27,6 +30,8 @@ class Settings(BaseSettings):
     run_worker: bool = True
     public_url: str = "http://localhost:5173"
     max_upload_mb: int = 2048
+    # Uploads are refused once the media folder holds this much (MB). 0: no limit.
+    media_quota_mb: int = 0
     # Encoding settings for every clip. Fixed so all clips play the same everywhere.
     video_height: int = 480
     video_crf: int = 26

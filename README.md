@@ -65,8 +65,9 @@ make api         # http://localhost:8000 (API docs at /api/docs)
 make web         # http://localhost:5173, proxies /api to :8000
 ```
 
-Demo logins: `student` / `demo-student` (in two schools), `docent` / `demo-docent`,
-`admin` / `demo-admin` (superadmin). Invite links: `http://localhost:5173/join/demo` and
+Demo logins on your own machine: `student` / `demo-student` (in two schools),
+`docent` / `demo-docent`, `admin` / `demo-admin` (superadmin). DEV uses another password,
+from `SIGNA_DEMO_PASSWORD` (see [docs/DEPLOY.md](docs/DEPLOY.md)). Invite links: `http://localhost:5173/join/demo` and
 `/join/demo-2` (the second school).
 
 ```bash

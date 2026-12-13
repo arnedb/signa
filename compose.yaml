@@ -13,9 +13,11 @@ services:
     environment:
       SIGNA_ENVIRONMENT: ${SIGNA_ENVIRONMENT:?set SIGNA_ENVIRONMENT to dev or pro}
       SIGNA_SEED_DEMO: ${SIGNA_SEED_DEMO:-false}
+      SIGNA_DEMO_PASSWORD: ${SIGNA_DEMO_PASSWORD:-}
       SIGNA_COOKIE_SECURE: ${SIGNA_COOKIE_SECURE:-true}
       SIGNA_SESSION_DAYS: ${SIGNA_SESSION_DAYS:-30}
       SIGNA_MAX_UPLOAD_MB: ${SIGNA_MAX_UPLOAD_MB:-2048}
+      SIGNA_MEDIA_QUOTA_MB: ${SIGNA_MEDIA_QUOTA_MB:-0}
       SIGNA_BACKUP_KEEP: ${SIGNA_BACKUP_KEEP:-14}
     volumes:
       - data:/data
@@ -28,8 +30,8 @@ services:
       - traefik.http.routers.signa-${SIGNA_ENVIRONMENT}.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
       - traefik.http.routers.signa-${SIGNA_ENVIRONMENT}.middlewares=signa-${SIGNA_ENVIRONMENT}-upload
       - traefik.http.services.signa-${SIGNA_ENVIRONMENT}.loadbalancer.server.port=8000
-      # Recording sessions are long videos.
-      - traefik.http.middlewares.signa-${SIGNA_ENVIRONMENT}-upload.buffering.maxRequestBodyBytes=2147483648
+      # Recording sessions are long videos. Keep this in step with SIGNA_MAX_UPLOAD_MB.
+      - traefik.http.middlewares.signa-${SIGNA_ENVIRONMENT}-upload.buffering.maxRequestBodyBytes=${TRAEFIK_MAX_BODY_BYTES:-2147483648}
 
 volumes:
   data:

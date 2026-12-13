@@ -1,10 +1,12 @@
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from signa import jobs, media
+from signa.config import get_settings
 from signa.models import Clip, Direction, Organisation, Result, User, Word, WordEvent, WordStatus
 from tests.conftest import make_org
 
@@ -232,6 +234,23 @@ def test_bad_upload_type(teacher: TestClient) -> None:
         f"/api/v1/admin/words/{w['id']}/clips", files={"file": ("a.txt", b"hello", "text/plain")}
     )
     assert r.status_code == 400
+
+
+def test_media_quota(teacher: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    w = _create(teacher)
+    url = f"/api/v1/admin/words/{w['id']}/clips"
+    monkeypatch.setenv("SIGNA_MEDIA_QUOTA_MB", "1")
+    get_settings.cache_clear()
+    big = b"x" * (2 * 1024 * 1024)
+    r = teacher.post(url, files={"file": ("a.mp4", big, "video/mp4")}, data={"mode": "extra"})
+    assert r.status_code == 413
+
+    # Once the folder is full, every upload is refused.
+    full = get_settings().media_dir / "clips" / "full.mp4"
+    full.parent.mkdir(parents=True, exist_ok=True)
+    full.write_bytes(big)
+    r = teacher.post(url, files={"file": ("a.mp4", b"x", "video/mp4")}, data={"mode": "extra"})
+    assert r.status_code == 507
 
 
 def test_trim_clip_and_undo(teacher: TestClient, sample_video: Path) -> None:
