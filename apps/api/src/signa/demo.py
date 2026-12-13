@@ -129,7 +129,20 @@ def _words(
                 src.unlink(missing_ok=True)
 
 
-def seed_demo(db: Session, clips_dir: Path | None = None) -> dict[str, int]:
+def set_demo_passwords(db: Session, password: str) -> int:
+    """Give every existing demo account this password. Returns how many were changed."""
+    names = [username for username, _, _ in DEMO_USERS]
+    users = db.scalars(select(User).where(User.username.in_(names))).all()
+    for user in users:
+        user.password_hash = hash_secret(password)
+    db.commit()
+    return len(users)
+
+
+def seed_demo(
+    db: Session, clips_dir: Path | None = None, password: str | None = None
+) -> dict[str, int]:
+    """Demo data. With ``password``, every demo account gets it instead of the README ones."""
     counts = {"words": 0, "clips": 0, "users": 0}
     ensure_languages(db)
     org = _org(db, "demo", "Demoschool")
@@ -137,12 +150,12 @@ def seed_demo(db: Session, clips_dir: Path | None = None) -> dict[str, int]:
     group = _group(db, org, "demo", 1, "tue")
     second_group = _group(db, second, "demo-2", 1, "sat")
 
-    for username, password, role in DEMO_USERS:
+    for username, default_password, role in DEMO_USERS:
         user = db.scalars(select(User).where(User.username == username)).first()
         if user is None:
             user = User(
                 username=username,
-                password_hash=hash_secret(password),
+                password_hash=hash_secret(password or default_password),
                 recovery_hash=hash_secret(new_recovery_code()),
                 is_superadmin=role == Role.admin,
             )

@@ -2,6 +2,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+import pytest
 from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session
 
@@ -151,3 +152,30 @@ def test_health_reports_environment(app_client, monkeypatch) -> None:
     get_settings.cache_clear()
     body = app_client.get("/api/v1/health").json()
     assert body["environment"] == "dev" and body["release"] == "abc123"
+
+
+def test_demo_password(db: Session) -> None:
+    from signa.demo import seed_demo, set_demo_passwords
+    from signa.models import User
+    from signa.security import verify_secret
+
+    seed_demo(db, password="dev-secret")
+    admin = db.scalars(select(User).where(User.username == "admin")).one()
+    assert verify_secret(admin.password_hash, "dev-secret")
+    assert not verify_secret(admin.password_hash, "demo-admin")
+
+    assert set_demo_passwords(db, "rotated") == 3
+    db.refresh(admin)
+    assert verify_secret(admin.password_hash, "rotated")
+
+
+def test_dev_needs_demo_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    from signa import cli
+    from signa.config import get_settings
+
+    monkeypatch.setenv("SIGNA_ENVIRONMENT", "dev")
+    monkeypatch.setenv("SIGNA_SEED_DEMO", "true")
+    get_settings.cache_clear()
+    monkeypatch.setattr(cli, "migrate", lambda: None)
+    with pytest.raises(SystemExit, match="SIGNA_DEMO_PASSWORD"):
+        cli.serve("127.0.0.1", 0)

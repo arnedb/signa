@@ -5,8 +5,8 @@ videos from the old app, a first admin and daily backups (milestone 7 in
 [PLAN.md](PLAN.md)). After this, PRO follows the normal flow in [DEPLOY.md](DEPLOY.md):
 publish a release, it goes out the next night.
 
-> **Real class videos never go to DEV.** Anyone can log in to DEV with the demo accounts from
-> the README, and `admin` / `demo-admin` is a superadmin who sees every school. So the legacy
+> **Real class videos never go to DEV.** Anyone with the demo password can log in to DEV,
+> and `admin` is a superadmin who sees every school. So the legacy
 > import is tried and done on PRO only (step 6), with a backup first. Until the launch only
 > you and the teacher have an account on PRO.
 
@@ -56,8 +56,8 @@ PRO only takes an image that already ran in DEV, and only a commit on `main` wit
    ([#17](https://github.com/arnedb/signa/pull/17), merge commit `a9d93fd`), so use
    `a9d93fd` or a newer commit; an older one stops the import with
    `No table with guid, word, year, list_number, video_file found`.
-4. Click through DEV once: log in as `docent` / `demo-docent`, open a word, play a video,
-   practise a list as `student` / `demo-student`.
+4. Click through DEV once: log in as `docent` (password: `SIGNA_DEMO_PASSWORD` from
+   `.env.dev`), open a word, play a video, practise a list as `student`.
 
 ## 2. One-time setup for PRO
 

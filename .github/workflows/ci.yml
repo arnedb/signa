@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only token: CI also runs for pull requests from forks.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -111,7 +115,8 @@ jobs:
       - run: docker build --build-arg SIGNA_RELEASE=${{ github.sha }} -t signa:ci .
       - name: Smoke test the image
         run: |
-          docker run -d --name signa -p 8000:8000 -e SIGNA_ENVIRONMENT=dev -e SIGNA_SEED_DEMO=true signa:ci
+          docker run -d --name signa -p 8000:8000 -e SIGNA_ENVIRONMENT=dev -e SIGNA_SEED_DEMO=true \
+            -e SIGNA_DEMO_PASSWORD=ci-demo-password signa:ci
           for i in $(seq 1 60); do curl -fs localhost:8000/api/v1/health && break; sleep 2; done
           curl -fs localhost:8000/api/v1/health | jq -e '.environment == "dev" and .release == "${{ github.sha }}"'
           docker exec signa signa backup

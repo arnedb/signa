@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -93,3 +94,59 @@ def test_recover_with_code(app_client: TestClient, group: Group) -> None:
 def test_logout(student: TestClient) -> None:
     assert student.post("/api/v1/auth/logout").status_code == 204
     assert student.get("/api/v1/me").status_code == 401
+
+
+def test_login_is_rate_limited_per_username(app_client: TestClient, db: Session) -> None:
+    from signa import ratelimit
+
+    make_user(db, "x", Role.student)
+    wrong = {"username": "x", "password": "nope"}
+    for _ in range(ratelimit.PER_USERNAME):
+        assert app_client.post("/api/v1/auth/login", json=wrong).status_code == 401
+    r = app_client.post("/api/v1/auth/login", json=wrong)
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0
+    # Even the right password waits until the window has passed.
+    right = {"username": "X", "password": PASSWORD}
+    assert app_client.post("/api/v1/auth/login", json=right).status_code == 429
+
+    # Other users are not blocked by it.
+    make_user(db, "y", Role.student)
+    assert (
+        app_client.post("/api/v1/auth/login", json={"username": "y", "password": PASSWORD})
+    ).status_code == 200
+
+
+def test_success_clears_username_failures(app_client: TestClient, db: Session) -> None:
+    from signa import ratelimit
+
+    make_user(db, "x", Role.student)
+    wrong = {"username": "x", "password": "nope"}
+    for _ in range(ratelimit.PER_USERNAME - 1):
+        app_client.post("/api/v1/auth/login", json=wrong)
+    right = {"username": "x", "password": PASSWORD}
+    assert app_client.post("/api/v1/auth/login", json=right).status_code == 200
+    assert app_client.post("/api/v1/auth/login", json=wrong).status_code == 401
+
+
+def test_recover_is_rate_limited(app_client: TestClient, db: Session) -> None:
+    from signa import ratelimit
+
+    make_user(db, "x", Role.student)
+    body = {"username": "x", "recovery_code": "AAAA-BBBB-CCCC-DDDD", "new_password": "geheim123"}
+    for _ in range(ratelimit.PER_USERNAME):
+        assert app_client.post("/api/v1/auth/recover", json=body).status_code == 400
+    assert app_client.post("/api/v1/auth/recover", json=body).status_code == 429
+
+
+def test_register_is_rate_limited_per_ip(
+    app_client: TestClient, group: Group, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from signa import ratelimit
+
+    monkeypatch.setattr(ratelimit, "REGISTER_PER_IP", 2)
+    data = {"invite_code": "nope", "username": "anna", "password": "geheim123"}
+    assert app_client.post("/api/v1/auth/register", json=data).status_code == 404
+    data["invite_code"] = "invite-1"
+    assert app_client.post("/api/v1/auth/register", json=data).status_code == 201
+    data["username"] = "bert"
+    assert app_client.post("/api/v1/auth/register", json=data).status_code == 429

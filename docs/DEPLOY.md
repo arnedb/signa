@@ -118,6 +118,13 @@ secrets, and the deploy stops early with a clear message when one of these setti
 
 Secrets live only in GitHub and in the server's `.env.*` files, never in this repository.
 
+> **Private repository on GitHub Free:** environments, environment secrets and required
+> reviewers only work in a private repository with GitHub Pro, Team or Enterprise. On Free,
+> keep the repository public, or move the settings above to repository-level secrets and
+> variables (*Settings → Secrets and variables → Actions*). Repository-level settings are the
+> same for DEV and PRO, so this needs the two environments on one server with one deploy
+> user and path, and PRO then has no approval step.
+
 ### First admin and first school
 
 ```bash
@@ -132,8 +139,10 @@ the web app. A database from before schools existed is moved into one school, �
 by the migration; rename it under *Beheer → Scholen*.
 
 DEV starts with the demo data when its database is empty: two schools, and the users
-`admin` / `demo-admin` (superadmin), `docent` / `demo-docent` and `student` / `demo-student`
-(a student in both schools).
+`admin` (superadmin), `docent` and `student` (a student in both schools). On DEV they all use
+the password in `SIGNA_DEMO_PASSWORD` from `.env.dev`, not the README's demo passwords, and
+DEV does not start without it. The app sets it again at every start, so to change it, edit
+`.env.dev` and deploy DEV again.
 
 ## Day to day
 
@@ -166,9 +175,30 @@ To restore a backup: stop the container, copy the backup file over `/data/signa.
 volume (`signa-pro_data`), delete the `signa.db-wal` and `signa.db-shm` files next to it, and start
 the container again.
 
+## Keeping DEV cheap
+
+DEV is on the internet, so it is set up to cost little if someone finds it
+(see `deploy/env.dev.example`):
+
+- **No public logins.** The demo accounts use `SIGNA_DEMO_PASSWORD`, so only people you give
+  it to can log in. Only teachers and admins can upload videos.
+- **Small uploads.** `SIGNA_MAX_UPLOAD_MB=200` in the app and `TRAEFIK_MAX_BODY_BYTES` in
+  Traefik (the same limit in bytes). PRO keeps the default of 2 GB for long recordings.
+- **Limited storage.** `SIGNA_MEDIA_QUOTA_MB` (2 GB on DEV): uploads are refused once all
+  videos together take that much. To start over, remove the volume:
+  `docker compose -p signa-dev --env-file .env.dev down -v`; the next deploy fills it with
+  demo data again.
+- `robots.txt` asks search engines not to index the app.
+
+On DEV and PRO, the app slows down password guessing: after 10 wrong passwords (or recovery
+codes) for one username in 15 minutes, that username is blocked for the rest of the
+15 minutes, and one IP address may fail 50 times and create 60 accounts in 15 minutes
+(a class at school often shares one address). The counts are kept in memory and reset when
+the container restarts. The limits are in `apps/api/src/signa/ratelimit.py`.
+
 ## Never copy PRO data to DEV
 
-DEV is open to anyone with the demo accounts from the README, and the demo superadmin sees
+DEV is open to anyone who has the demo password, and the demo superadmin sees
 every school. Real class videos and student accounts therefore stay on PRO: do not copy a PRO
 backup or `/data/media` to DEV, and do not run `signa import-legacy` with real videos on DEV.
 To test with real data, restore a PRO backup into a throwaway container on the server that has

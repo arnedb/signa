@@ -126,12 +126,17 @@ def serve(host: str, port: int) -> None:
     if settings.seed_demo:
         if settings.environment == "pro":
             sys.exit("SIGNA_SEED_DEMO is not allowed in the pro environment")
-        from signa.demo import seed_demo
+        if settings.environment == "dev" and not settings.demo_password:
+            # The demo passwords are in the README, and dev is on the internet.
+            sys.exit("Set SIGNA_DEMO_PASSWORD in the dev environment (see docs/DEPLOY.md)")
+        from signa.demo import seed_demo, set_demo_passwords
         from signa.models import Word
 
         with session_factory()() as db:
             if db.scalar(select(func.count()).select_from(Word)) == 0:
-                print(f"Demo data: {seed_demo(db)}")
+                print(f"Demo data: {seed_demo(db, password=settings.demo_password)}")
+            if settings.demo_password:
+                set_demo_passwords(db, settings.demo_password)
     uvicorn.run(
         "signa.main:app",
         host=host,
