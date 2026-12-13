@@ -489,8 +489,8 @@ export const nl = {
       "The last admin cannot be deleted": "De laatste beheerder kan niet verwijderd worden.",
       "The recording is not ready yet": "De opname is nog niet klaar.",
       "This short name is taken": "Deze korte naam is al in gebruik.",
-      "This user is also a teacher in another school":
-        "Deze gebruiker is ook leerkracht in een andere school.",
+      "This user is also in another school":
+        "Deze gebruiker zit ook in een andere school en kan de herstelcode gebruiken.",
       "Upload a video file (mp4, mov, webm…)": "Upload een videobestand (mp4, mov, webm…).",
       "Username is taken": "Deze gebruikersnaam is al in gebruik.",
       "Username or recovery code is wrong": "Gebruikersnaam of herstelcode klopt niet.",

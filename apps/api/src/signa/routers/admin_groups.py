@@ -228,7 +228,10 @@ def group_events(ctx: Teacher, db: DB, limit: int = 200) -> list[GroupEventOut]:
 def reset_password(user_id: int, ctx: Teacher, db: DB) -> TempPasswordOut:
     """Give a member of the school a temporary password.
 
-    Teachers can reset students; admins anyone in the school except a superadmin.
+    Teachers can reset students; admins anyone in the school except a superadmin. An account
+    that is also in another school is left alone: any admin can add an existing account to
+    their school, so a reset here would let one school take over another school's account.
+    The user resets it with their recovery code, or a superadmin does.
     """
     target = db.get(User, user_id)
     role = target.role_in(ctx.org.id) if target else None
@@ -238,14 +241,9 @@ def reset_password(user_id: int, ctx: Teacher, db: DB) -> TempPasswordOut:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a superadmin can reset this user")
     if role != Role.student and ctx.role != Role.admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an admin can reset this user")
-    # One account can be staff in another school; that school decides about its staff.
-    staff_elsewhere = any(
-        m.role != Role.student for m in target.org_memberships if m.org_id != ctx.org.id
-    )
-    if staff_elsewhere and not ctx.user.is_superadmin:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "This user is also a teacher in another school"
-        )
+    elsewhere = any(m.org_id != ctx.org.id for m in target.org_memberships)
+    if elsewhere and not ctx.user.is_superadmin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This user is also in another school")
     temp = new_temp_password()
     target.password_hash = hash_secret(temp)
     end_all_sessions(db, target)

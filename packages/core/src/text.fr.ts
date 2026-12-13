@@ -470,7 +470,8 @@ export const fr: Text = {
       "The last admin cannot be deleted": "Le dernier gestionnaire ne peut pas être supprimé.",
       "The recording is not ready yet": "L’enregistrement n’est pas encore prêt.",
       "This short name is taken": "Ce nom court est déjà pris.",
-      "This user is also a teacher in another school": "Cet utilisateur est aussi professeur dans une autre école.",
+      "This user is also in another school":
+        "Cet utilisateur est aussi dans une autre école et peut utiliser son code de récupération.",
       "Upload a video file (mp4, mov, webm…)": "Envoie un fichier vidéo (mp4, mov, webm…).",
       "Username is taken": "Ce nom d’utilisateur est déjà pris.",
       "Username or recovery code is wrong": "Nom d’utilisateur ou code de récupération incorrect.",

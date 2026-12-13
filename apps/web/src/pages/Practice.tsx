@@ -1,5 +1,6 @@
 import type { DifficultWord, Word } from "@signa/api-client";
 import {
+  batches,
   buildDeck,
   type Card as DeckCard,
   currentCard,
@@ -7,6 +8,7 @@ import {
   isFinished,
   keyCommand,
   missedCards,
+  RESULTS_PER_REQUEST,
   score,
   sessionReducer,
   startSession,
@@ -83,19 +85,35 @@ function Session({ words, search }: { words: PracticeWord[]; search: PracticeSea
   );
   const [state, dispatch] = useReducer(sessionReducer, deck, startSession);
   const [saveError, setSaveError] = useState(false);
+  /** How many answers of the log are saved. */
   const saved = useRef(0);
+  /** Saves run one after another, so no answer is sent twice. */
+  const saving = useRef<Promise<void>>(Promise.resolve());
   const logRef = useRef(state.log);
   logRef.current = state.log;
 
   const save = useCallback(
-    async (log = logRef.current) => {
-      // Never save the same answer twice; an "undo" can shrink the log below what was saved.
-      const pending = log.slice(saved.current);
-      if (pending.length === 0) return;
-      saved.current = log.length;
-      const { error } = await api.POST("/api/v1/me/results", { body: { results: toResults(pending) } });
-      setSaveError(Boolean(error));
-      void qc.invalidateQueries({ queryKey: ["difficult"] });
+    (log = logRef.current) => {
+      const run = async () => {
+        // Answers that are not saved yet, also those of an earlier save that failed. The API
+        // takes a limited number per request, so a long session is sent in batches.
+        const pending = log.slice(saved.current);
+        if (pending.length === 0) return;
+        try {
+          for (const batch of batches(pending, RESULTS_PER_REQUEST)) {
+            const { error } = await api.POST("/api/v1/me/results", { body: { results: toResults(batch) } });
+            if (error) throw new Error("save failed");
+            saved.current += batch.length;
+          }
+          setSaveError(false);
+        } catch {
+          setSaveError(true);
+        } finally {
+          void qc.invalidateQueries({ queryKey: ["difficult"] });
+        }
+      };
+      saving.current = saving.current.then(run);
+      return saving.current;
     },
     [qc],
   );
@@ -198,7 +216,11 @@ function Session({ words, search }: { words: PracticeWord[]; search: PracticeSea
           missed={missedCards(state)}
           onRepeat={() => dispatch({ type: "repeatMissed" })}
           onRestart={() => {
-            saved.current = 0;
+            // The new session starts a new log: save what is left of this one first.
+            void save(state.log);
+            saving.current = saving.current.then(() => {
+              saved.current = 0;
+            });
             dispatch({ type: "restart", cards: deck });
           }}
         />
