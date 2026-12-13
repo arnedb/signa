@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
 
+from signa import ratelimit
 from signa.config import get_settings
 from signa.deps import DB
 from signa.models import AuthSession, Group, Role, User
@@ -40,11 +41,19 @@ def active_group(db: DB, code: str) -> Group:
     return group
 
 
+def _guess_keys(kind: str, username: str, request: Request) -> tuple[str, str]:
+    return f"{kind}:user:{username.strip().lower()}", f"{kind}:ip:{ratelimit.client_ip(request)}"
+
+
 @router.post("/login", response_model=LoginOut)
-def login(body: LoginIn, response: Response, db: DB) -> LoginOut:
+def login(body: LoginIn, request: Request, response: Response, db: DB) -> LoginOut:
+    user_key, ip_key = _guess_keys("login", body.username, request)
+    ratelimit.check((user_key, ratelimit.PER_USERNAME), (ip_key, ratelimit.PER_IP))
     user = find_user(db, body.username)
     if not verify_secret(user.password_hash if user else _DUMMY_HASH, body.password) or not user:
+        ratelimit.record(user_key, ip_key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong username or password")
+    ratelimit.forget(user_key)
     if needs_rehash(user.password_hash):
         user.password_hash = hash_secret(body.password)
     return start_session(db, user, body.client, response)
@@ -71,8 +80,14 @@ def invite(code: str, db: DB) -> InviteOut:
 
 
 @router.post("/register", response_model=RegisterOut, status_code=201)
-def register(body: RegisterIn, response: Response, db: DB) -> RegisterOut:
-    group = active_group(db, body.invite_code)
+def register(body: RegisterIn, request: Request, response: Response, db: DB) -> RegisterOut:
+    ip_key = f"register:ip:{ratelimit.client_ip(request)}"
+    ratelimit.check((ip_key, ratelimit.REGISTER_PER_IP))
+    try:
+        group = active_group(db, body.invite_code)
+    finally:
+        # Guessing invite codes counts too.
+        ratelimit.record(ip_key)
     if find_user(db, body.username):
         raise HTTPException(status.HTTP_409_CONFLICT, "Username is taken")
     code = new_recovery_code()
@@ -91,11 +106,14 @@ def register(body: RegisterIn, response: Response, db: DB) -> RegisterOut:
 
 
 @router.post("/recover", response_model=RecoveryCodeOut)
-def recover(body: RecoverIn, db: DB) -> RecoveryCodeOut:
+def recover(body: RecoverIn, request: Request, db: DB) -> RecoveryCodeOut:
     """Set a new password with the one-time recovery code. Returns a fresh recovery code."""
+    user_key, ip_key = _guess_keys("recover", body.username, request)
+    ratelimit.check((user_key, ratelimit.PER_USERNAME), (ip_key, ratelimit.PER_IP))
     user = find_user(db, body.username)
     code = normalize_recovery_code(body.recovery_code)
     if not verify_secret(user.recovery_hash if user else _DUMMY_HASH, code) or not user:
+        ratelimit.record(user_key, ip_key)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Username or recovery code is wrong")
     new_code = new_recovery_code()
     user.password_hash = hash_secret(body.new_password)

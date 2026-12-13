@@ -190,6 +190,12 @@ DEV is on the internet, so it is set up to cost little if someone finds it
   demo data again.
 - `robots.txt` asks search engines not to index the app.
 
+On DEV and PRO, the app slows down password guessing: after 10 wrong passwords (or recovery
+codes) for one username in 15 minutes, that username is blocked for the rest of the
+15 minutes, and one IP address may fail 50 times and create 60 accounts in 15 minutes
+(a class at school often shares one address). The counts are kept in memory and reset when
+the container restarts. The limits are in `apps/api/src/signa/ratelimit.py`.
+
 ## Never copy PRO data to DEV
 
 DEV is open to anyone who has the demo password, and the demo superadmin sees

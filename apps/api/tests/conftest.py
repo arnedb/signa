@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from signa import db as signa_db
+from signa import ratelimit
 from signa.config import get_settings
 from signa.db import Base, make_engine
 from signa.languages import ensure_languages
@@ -22,6 +23,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("SIGNA_MEDIA_DIR", str(tmp_path / "media"))
     monkeypatch.setenv("SIGNA_RUN_WORKER", "false")
     get_settings.cache_clear()
+    ratelimit.reset()
     engine = make_engine(get_settings().database_url)
     Base.metadata.create_all(engine)
     signa_db.set_engine(engine)
