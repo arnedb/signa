@@ -1,4 +1,4 @@
-.PHONY: install dev api web test lint typecheck build api-client docker demo e2e deploy-dev deploy-pro
+.PHONY: install dev api web test lint typecheck build api-client docker demo e2e deploy-dev deploy-pro release
 
 DEMO_URL ?= https://github.com/arnedb/signa/releases/download/demo-media-v1/demo-media.tar.gz
 
@@ -47,6 +47,15 @@ deploy-dev:
 
 deploy-pro:
 	gh workflow run deploy.yml -f environment=pro $(if $(REF),-f ref=$(REF))
+
+# Publish a release for PRO from the newest main (see scripts/release.sh --help).
+#   make release                 next minor version, PRO gets it tonight
+#   make release BUMP=patch      or major, or an exact version like v1.4.0
+#   make release NOW=1           deploy to PRO right away
+BUMP ?= minor
+NOW ?=
+release:
+	scripts/release.sh $(BUMP) $(if $(NOW),--now)
 
 # Download the demo videos (release asset, CC BY-NC-ND 4.0) and fill a demo database.
 # Without the download, generated test clips are used.

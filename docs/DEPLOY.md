@@ -147,8 +147,14 @@ DEV does not start without it. The app sets it again at every start, so to chang
 ## Day to day
 
 - **DEV**: merge to `main` and watch *Actions → Deploy*.
-- **PRO**: publish a release on GitHub (e.g. tag `v1.2.0` on a commit that already runs in
-  DEV). It goes to PRO the next night. To deploy right away, start it by hand:
+- **PRO**: publish a release with `make release` (or `scripts/release.sh`). It checks that CI
+  passed and that DEV runs the newest `main`, shows the changes since the last release, asks
+  for confirmation and publishes the next minor version (`v1.2.0` → `v1.3.0`) with notes made
+  from the merged pull requests. Use `make release BUMP=patch` for a release with only fixes,
+  `BUMP=major` for a big change, and `scripts/release.sh --dry-run` to only see what would
+  happen. It goes to PRO the next night; `make release NOW=1` deploys it right away.
+  A release can also be published by hand on GitHub (a `v*` tag on a commit that already runs
+  in DEV). To deploy a release right away, start it by hand:
 
   ```bash
   make deploy-pro REF=v1.2.0
