@@ -81,7 +81,8 @@ make api-client            # after changing the API: regenerate the TypeScript c
 Two environments run the same image, each behind Traefik with its own database and videos:
 
 - **DEV**: every commit on `main` is deployed automatically once CI passed.
-- **PRO**: publish a GitHub release (`v1.2.0`); it is deployed the next night. To deploy
+- **PRO**: run `make release` to publish the next GitHub release (`v1.3.0`); it is deployed
+  the next night. To deploy
   right away: `make deploy-pro REF=<tag or sha>`.
   PRO only accepts an image that already ran in DEV; it is never rebuilt.
 
